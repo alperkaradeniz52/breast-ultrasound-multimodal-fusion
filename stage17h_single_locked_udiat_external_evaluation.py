@@ -25,6 +25,7 @@ Outputs:
 """
 
 from pathlib import Path
+import os
 from datetime import datetime
 import json
 import math
@@ -65,7 +66,8 @@ warnings.filterwarnings("ignore")
 # 1. PATH / AYARLAR
 # ============================================================
 
-PROJECT_ROOT = Path(r"C:\Users\Alper\Desktop\Alper\Makaleler\ultrasonMeme")
+# Set the DUOFUSION_PROJECT_ROOT environment variable to run the pipeline on another machine.
+PROJECT_ROOT = Path(os.environ.get("DUOFUSION_PROJECT_ROOT", r"C:\Users\Alper\Desktop\Alper\Makaleler\ultrasonMeme"))
 EXPERIMENTS_ROOT = PROJECT_ROOT / "deneyler"
 
 STAGE17C_ROOT = EXPERIMENTS_ROOT / "stage17c_roi_crop_qc_outputs"

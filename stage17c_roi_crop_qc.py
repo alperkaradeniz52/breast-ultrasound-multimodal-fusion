@@ -27,6 +27,7 @@ C:\\Users\\Alper\\anaconda3\\envs\\gleamdr\\python.exe ".\\deneyler\\stage17c_ro
 """
 
 from pathlib import Path
+import os
 from datetime import datetime
 import json
 import traceback
@@ -45,7 +46,8 @@ warnings.filterwarnings("ignore")
 # 1. PATH / AYARLAR
 # ============================================================
 
-PROJECT_ROOT = Path(r"C:\Users\Alper\Desktop\Alper\Makaleler\ultrasonMeme")
+# Set the DUOFUSION_PROJECT_ROOT environment variable to run the pipeline on another machine.
+PROJECT_ROOT = Path(os.environ.get("DUOFUSION_PROJECT_ROOT", r"C:\Users\Alper\Desktop\Alper\Makaleler\ultrasonMeme"))
 EXPERIMENTS_ROOT = PROJECT_ROOT / "deneyler"
 
 STAGE17B_ROOT = EXPERIMENTS_ROOT / "stage17b_new_protocol_manifest_outputs"

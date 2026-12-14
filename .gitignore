@@ -1,0 +1,8 @@
+# Data and generated outputs are not part of the repository
+dataSets/
+deneyler/
+external_models/
+*.pt
+*.pth
+__pycache__/
+*.pyc
