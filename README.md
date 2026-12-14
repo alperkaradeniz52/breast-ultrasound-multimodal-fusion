@@ -20,7 +20,7 @@ DuoFusion-BUS classifies breast ultrasound lesions as benign or malignant. It fu
 
 For each seed (0–4), the three malignancy probabilities are combined with seed-specific weights. The final probability is the mean over the five seeds, and the decision threshold is τ = 0.555.
 
-**Locked protocol.** BUSI, BUS-BRA and BrEaST form the development pool (2,774 images: 1,941 train, 416 validation, 417 development-test). UDIAT (163 images) is the locked external test set. The architecture, preprocessing, fusion weights and threshold are fixed on development data only. UDIAT is read only by the last script (Stage 17H) and is evaluated once.
+**Locked protocol.** BUSI, BUS-BRA and BrEaST form the development pool (2,774 images: 1,941 train, 416 validation, 417 development-test). UDIAT (163 images) is the locked external test set. The architecture, preprocessing, fusion weights and threshold are fixed on development data only. UDIAT images and masks pass through the same deterministic cropping as the development images in Stage 17C, which also writes a small visual QC sheet of ROI crops. No script before Stage 17H produces UDIAT predictions or computes a UDIAT metric. UDIAT performance is measured once, in Stage 17H.
 
 **Important.** The ROI view is built from the ground-truth lesion masks supplied with the datasets. The pipeline therefore assumes a pre-segmented lesion and is not an end-to-end automatic system.
 
@@ -63,7 +63,7 @@ Place the datasets under one data root with the following layout (this is the la
 | `stage17h_single_locked_udiat_external_evaluation.py` | Single locked evaluation on UDIAT, bootstrap confidence intervals |
 | `requirements.txt` | Python dependencies |
 
-All hyperparameters are defined at the top of each script. No script before Stage 17H reads the UDIAT manifest or computes a UDIAT metric.
+All hyperparameters are defined at the top of each script. Stage 17C reads UDIAT only for deterministic preprocessing and QC. No script before Stage 17H produces UDIAT predictions or computes a UDIAT metric.
 
 ## 4. Installation
 
@@ -114,16 +114,20 @@ Outputs are written to `<project-root>/deneyler/<stage>_outputs/run_<timestamp>/
 - **Threshold.** 181 thresholds between 0.05 and 0.95 are scanned on the development validation set. The threshold with the highest balanced accuracy among those with sensitivity ≥ 0.75 is selected (τ = 0.555).
 - **External evaluation.** 2,000 bootstrap resamples with replacement (seed 20260713). Resamples with a single class are discarded, and 95% intervals are the 2.5th and 97.5th percentiles. ECE uses 15 equal-width bins.
 
-## 7. Model weights
+## 7. Known limitation of the released split
+
+The development split is at the image level. BUS-BRA file names carry a patient code (`bus_XXXX-l/-r`), and 384 BUS-BRA patients have images in two different development subsets (172 train/validation, 167 train/development-test, 45 validation/development-test). Development validation and development-test results are therefore optimistic. The UDIAT external estimate is not affected, because UDIAT shares no patients with the development pool. A patient-level re-split with retraining is planned.
+
+## 8. Model weights
 
 Trained model weights are not included in this repository. They are available from the author on reasonable request.
 
-## 8. Citation
+## 9. Citation
 
 If you use this code, please cite the article (citation details will be added after publication) and the archived software:
 
 > Karadeniz, A.T.: DuoFusion-BUS (software), v1.1.0. Zenodo (2026). https://doi.org/10.5281/zenodo.25197273
 
-## 9. Contact
+## 10. Contact
 
 Alper Talha Karadeniz — Department of Software Engineering, Samsun University, Türkiye — alper.karadeniz@samsun.edu.tr
