@@ -4,7 +4,7 @@
 
 This repository contains the code of the study *"DuoFusion-BUS: a CNN–LoRA–foundation model late-fusion ensemble for breast ultrasound malignancy classification under locked external validation"* (A. T. Karadeniz, Samsun University).
 
-Archived version: https://doi.org/10.5281/zenodo.21400297
+Archived on Zenodo: https://doi.org/10.5281/zenodo.21400296 (all versions; v1.1.0: https://doi.org/10.5281/zenodo.25197273)
 
 ---
 
@@ -122,7 +122,7 @@ Trained model weights are not included in this repository. They are available fr
 
 If you use this code, please cite the article (citation details will be added after publication) and the archived software:
 
-> Karadeniz, A.T.: DuoFusion-BUS (software). Zenodo. https://doi.org/10.5281/zenodo.21400297
+> Karadeniz, A.T.: DuoFusion-BUS (software), v1.1.0. Zenodo (2026). https://doi.org/10.5281/zenodo.25197273
 
 ## 9. Contact
 
