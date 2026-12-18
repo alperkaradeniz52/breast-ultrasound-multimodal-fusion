@@ -11,10 +11,10 @@ Amaç:
 
 Locked model:
 - TRIPLE_CNN_LORA_FROZEN_5SEED_ENSEMBLE
-- Component 1: CNN::ResNet50_ImageNet::whole_224
-- Component 2: LORA::DINOv2_LoRA_last4_r16
-- Component 3: FROZEN::DINOv2_ROI::MLP_768_256_dp045
-- Final threshold: Stage17G locked threshold
+- Components, weights and threshold are read from the Stage17G lock file.
+- The CNN architecture and the image view (whole_224 / roi_224) are read from the
+  CNN run's result.json (model_name, path_col); nothing is hard-coded to one model.
+  (Revision: the original script only knew ResNet50 + whole_224.)
 
 Outputs:
 - STAGE17H_LOCKED_UDIAT_EXTERNAL_EVALUATION.json
@@ -491,6 +491,24 @@ def load_model_state(model, ckpt_path, device):
     return model
 
 
+def _git(*args):
+    import subprocess
+    try:
+        return subprocess.check_output(["git", "-C", str(Path(__file__).resolve().parent), *args],
+                                       stderr=subprocess.DEVNULL, text=True).strip()
+    except Exception:
+        return None
+
+
+def git_commit_id():
+    return _git("rev-parse", "HEAD")
+
+
+def git_is_dirty():
+    s = _git("status", "--porcelain", "--untracked-files=no")
+    return None if s is None else bool(s)
+
+
 def build_resnet50_model():
     model = tv_models.resnet50(weights=None)
     in_features = model.fc.in_features
@@ -498,13 +516,22 @@ def build_resnet50_model():
     return model
 
 
-def build_cnn_model_from_name(config_name):
-    name = str(config_name)
-
-    if "ResNet50" in name:
+def build_cnn_model(model_name):
+    """Same architectures and heads as Stage 17E build_model (weights come from the checkpoint)."""
+    if model_name == "resnet50":
         return build_resnet50_model()
 
-    raise NotImplementedError(f"Bu Stage17H kilidinde beklenmeyen CNN modeli: {config_name}")
+    if model_name == "efficientnet_b0":
+        model = tv_models.efficientnet_b0(weights=None)
+        model.classifier[1] = nn.Linear(model.classifier[1].in_features, NUM_CLASSES)
+        return model
+
+    if model_name == "convnext_tiny":
+        model = tv_models.convnext_tiny(weights=None)
+        model.classifier[2] = nn.Linear(model.classifier[2].in_features, NUM_CLASSES)
+        return model
+
+    raise NotImplementedError(f"Stage17H: unknown CNN model_name in result.json: {model_name}")
 
 
 # ============================================================
@@ -791,14 +818,19 @@ def read_source_record(source_records_df, model_id, seed):
 
 
 def predict_cnn_component(result, df, device):
-    config_name = result.get("config_name", "")
+    # Architecture and image view come from the CNN run's own result.json, not from constants.
+    model_name = result["model_name"]
+    path_col = result["path_col"]
 
-    model = build_cnn_model_from_name(config_name)
+    if path_col not in df.columns:
+        raise KeyError(f"UDIAT manifest has no column {path_col} (from result.json)")
+
+    model = build_cnn_model(model_name)
     model = load_model_state(model, result["best_checkpoint"], device)
     model.to(device)
     model.eval()
 
-    loader = make_image_loader(df, "whole_224_path", BATCH_SIZE_CNN)
+    loader = make_image_loader(df, path_col, BATCH_SIZE_CNN)
 
     probs, y, idx = predict_image_model(model, loader, device)
 
@@ -866,6 +898,9 @@ def predict_component(model_id, seed, source_records_df, df, device, feature_cac
     result = read_json(Path(r["result_json_path"]))
 
     if model_id.startswith("CNN::"):
+        expected = f"CNN::{result['config_name']}::{result['view_name']}"
+        if model_id != expected:
+            raise RuntimeError(f"Locked model_id {model_id} != result.json identity {expected}")
         return predict_cnn_component(result, df, device)
 
     if model_id.startswith("LORA::"):
@@ -929,6 +964,9 @@ def main():
             "stage": "stage17h_single_locked_udiat_external_evaluation",
             "created_at": now_str(),
             "stage17g_lock": str(lock_path),
+            "stage17g_lock_run_dir": str(Path(lock_path).parent),
+            "stage17h_script_git_commit": git_commit_id(),
+            "stage17h_script_git_dirty": git_is_dirty(),
             "udiat_manifest": str(udiat_manifest_path),
             "locked_threshold": locked_threshold,
             "external_udiat_used": True,
@@ -944,6 +982,8 @@ def main():
     all_seed_probs = []
     per_seed_rows = []
     component_pred_rows = []
+    # Revision: per-sample branch probabilities (reporting only, used for branch-level ablation)
+    component_sample_frames = []
 
     feature_cache_path = cache_dir / "udiat_dinov2_roi_features.pt"
 
@@ -978,6 +1018,16 @@ def main():
                 raise RuntimeError(f"index sırası uyuşmuyor: seed={seed}, model={model_id}")
 
             component_probs.append(probs)
+
+            component_sample_frames.append(pd.DataFrame({
+                "sample_index": np.arange(len(udiat_df)),
+                "image_path": udiat_df["image_path"].astype(str).values,
+                "seed": seed,
+                "model_id": model_id,
+                "weight": float(w),
+                "y_true": y_true,
+                "prob_malignant": np.asarray(probs, dtype=float),
+            }))
 
             component_pred_rows.append({
                 "seed": seed,
@@ -1036,6 +1086,11 @@ def main():
     component_pred_df = pd.DataFrame(component_pred_rows)
     component_pred_path = table_dir / "stage17h_component_prediction_summary.csv"
     component_pred_df.to_csv(component_pred_path, index=False, encoding="utf-8-sig")
+
+    component_sample_path = pred_dir / "stage17h_component_udiat_probabilities.csv"
+    pd.concat(component_sample_frames, ignore_index=True).to_csv(
+        component_sample_path, index=False, encoding="utf-8-sig"
+    )
 
     predictions_df = udiat_df.copy()
     predictions_df["y_true"] = y_true
