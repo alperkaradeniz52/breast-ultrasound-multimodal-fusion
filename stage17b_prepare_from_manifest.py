@@ -24,6 +24,8 @@ Usage:
 The data root must contain the four datasets in the same sub-folder layout as
 the original paths, i.e. the part of each path after "...\\ultrasonMeme\\dataSets\\".
 Use --check to verify that every image and mask file exists.
+For the patient-level re-split use
+    --manifest stage17b_all_manifest_patient_level.csv --split-level patient
 """
 
 from pathlib import Path, PureWindowsPath
@@ -69,6 +71,9 @@ def main():
     parser.add_argument("--data-root", required=True, help="Local folder that replaces ...\\ultrasonMeme\\dataSets")
     parser.add_argument("--manifest", default=str(Path(__file__).with_name(MANIFEST_NAME)))
     parser.add_argument("--check", action="store_true", help="Check that all image and mask files exist")
+    parser.add_argument("--split-level", default="image", choices=["image", "patient"],
+                        help="Recorded in STAGE17B_PROTOCOL_LOCK.json: 'image' for the released split, "
+                             "'patient' for stage17b_all_manifest_patient_level.csv")
     args = parser.parse_args()
 
     df = pd.read_csv(args.manifest, encoding="utf-8-sig")
@@ -113,10 +118,10 @@ def main():
     lock = {
         "stage": "stage17b_new_protocol_manifest",
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "source": "rebuilt from stage17b_all_manifest.csv",
+        "source": f"rebuilt from {Path(args.manifest).name}",
         "development_datasets": ["BUSI", "BUS-BRA", "BrEaST"],
         "locked_external_dataset": ["UDIAT"],
-        "split_level": "image",
+        "split_level": args.split_level,
         "external_used_for_training": False,
         "external_used_for_model_selection": False,
         "external_used_for_threshold_selection": False,
