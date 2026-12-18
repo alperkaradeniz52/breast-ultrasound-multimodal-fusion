@@ -1,8 +1,8 @@
-# Environment used for the experiments: Python 3.12, CUDA 12.8, NVIDIA RTX 5000 Ada (32 GB)
+# Environment used for the experiments: Python 3.11.15, CUDA 12.8, NVIDIA RTX 5000 Ada (32 GB)
 # Install PyTorch with CUDA support from https://pytorch.org before the other packages if needed.
-torch==2.7.0
-torchvision==0.22.0
-timm>=0.9          # only needed for the optional USFM baseline in stage17f_a
+torch==2.11.0
+torchvision        # use the version that matches torch 2.11.0
+timm>=0.9          # optional USFM baseline (v1); comparator models (v2)
 numpy>=1.26
 pandas>=2.1
 scikit-learn>=1.4
